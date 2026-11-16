@@ -7,6 +7,18 @@
 import isBrowser from "@utils/isBrowser";
 
 if (import.meta.env.DEV && isBrowser()) {
+
+  const notifyResult = (success, message, result = success) => {
+    if (message) {
+      window.postMessage({
+        Action: "Notify",
+        Payload: { Title: success ? "Sucesso" : "Atenção", Message: message, Type: success ? "verde" : "amarelo" },
+      }, "*");
+    }
+
+    return result;
+  };
+
   const RESOURCE = "helicrash";
   const THEME_URL = "https://cdn.atmus.dev.br/theme.json";
   const BACKGROUND_URL = "https://cdn.atmus.dev.br/background-blur.jpg";
@@ -208,15 +220,15 @@ if (import.meta.env.DEV && isBrowser()) {
 
     SaveLocation: (body) => {
       const name = (body.Name || "").trim();
-      if (!name) return { Success: false, Message: "Informe um nome para o componente." };
-      if (!body.Center) return { Success: false, Message: "Capture a posição da aeronave." };
+      if (!name) return notifyResult(false, "Informe um nome para o componente.");
+      if (!body.Center) return notifyResult(false, "Capture a posição da aeronave.");
       if (!body.Coords || body.Coords.length === 0)
-        return { Success: false, Message: "Capture a posição de pelo menos uma caixa." };
+        return notifyResult(false, "Capture a posição de pelo menos uma caixa.");
 
       const multiplierMin = Number(body.MultiplierMin) || 1;
       const multiplierMax = Number(body.MultiplierMax) || 1;
       if (multiplierMin < 1 || multiplierMax < multiplierMin)
-        return { Success: false, Message: "Multiplicador inválido — o máximo precisa ser maior ou igual ao mínimo." };
+        return notifyResult(false, "Multiplicador inválido — o máximo precisa ser maior ou igual ao mínimo.");
 
       for (const loot of body.Loots || []) {
         const item = (loot.Item || "").trim();
@@ -224,7 +236,7 @@ if (import.meta.env.DEV && isBrowser()) {
         const min = Number(loot.Min);
         const max = Number(loot.Max);
         if (!item || Number.isNaN(chance) || chance < 0 || chance > 100 || Number.isNaN(min) || Number.isNaN(max) || max < min)
-          return { Success: false, Message: "Preencha item, chance (0-100) e quantidade (min ≤ max) de todos os loots." };
+          return notifyResult(false, "Preencha item, chance (0-100) e quantidade (min ≤ max) de todos os loots.");
       }
 
       const current = body.Id ? locations.find((location) => location.Id === body.Id) : null;
@@ -243,18 +255,14 @@ if (import.meta.env.DEV && isBrowser()) {
       else locations.push(saved);
       locations.sort((a, b) => a.Id - b.Id);
 
-      return {
-        Success: true,
-        Message: current ? "Componente atualizado." : "Componente criado.",
-        Location: clone(saved),
-      };
+      return notifyResult(true, current ? "Componente atualizado." : "Componente criado.", clone(saved));
     },
 
     DeleteLocation: ({ Id }) => {
       if (actives[Id])
-        return { Success: false, Message: "Finalize o evento ativo antes de excluir o componente." };
+        return notifyResult(false, "Finalize o evento ativo antes de excluir o componente.");
       locations = locations.filter((location) => location.Id !== Id);
-      return { Success: true };
+      return true;
     },
 
     GoToLocation: ({ Id }) => {
@@ -289,11 +297,11 @@ if (import.meta.env.DEV && isBrowser()) {
       const chestCooldown = Number(body.ChestCooldown);
 
       if (Number.isNaN(fireDuration) || fireDuration < 0)
-        return { Success: false, Message: "Informe uma duração de fogo válida." };
+        return notifyResult(false, "Informe uma duração de fogo válida.");
       if (Number.isNaN(fireDamage) || fireDamage < 0)
-        return { Success: false, Message: "Informe um dano de fogo válido." };
+        return notifyResult(false, "Informe um dano de fogo válido.");
       if (Number.isNaN(chestCooldown) || chestCooldown < 0)
-        return { Success: false, Message: "Informe um tempo de resfriamento válido." };
+        return notifyResult(false, "Informe um tempo de resfriamento válido.");
 
       const hours = [...new Set((body.AutoStartHours || []).filter((hour) => /^\d\d:\d\d$/.test(hour)))].sort();
 
@@ -304,26 +312,26 @@ if (import.meta.env.DEV && isBrowser()) {
         AutoStartHours: hours,
       });
 
-      return { Success: true, Message: "Configurações salvas.", Settings: clone(settings) };
+      return notifyResult(true, "Configurações salvas.", clone(settings));
     },
 
     StartLocation: ({ Id }) => {
       const location = locations.find((item) => item.Id === Id);
-      if (!location) return { Success: false, Message: "Componente não encontrado." };
-      if (actives[Id]) return { Success: false, Message: "Já existe um evento ativo nesse componente." };
+      if (!location) return notifyResult(false, "Componente não encontrado.");
+      if (actives[Id]) return notifyResult(false, "Já existe um evento ativo nesse componente.");
 
       actives[Id] = { Id, Boxes: (location.Coords || []).length, FireUntil: 0 };
       activeCounts[Id] = 0;
       setTimeout(() => send("LiveActiveUpdated", activeArray()), 20);
-      return { Success: true };
+      return true;
     },
 
     FinishLocation: ({ Id }) => {
-      if (!actives[Id]) return { Success: false, Message: "Nenhum evento ativo nesse componente." };
+      if (!actives[Id]) return notifyResult(false, "Nenhum evento ativo nesse componente.");
       delete actives[Id];
       delete activeCounts[Id];
       setTimeout(() => send("LiveActiveUpdated", activeArray()), 20);
-      return { Success: true };
+      return true;
     },
 
     Live: () => liveArray(),

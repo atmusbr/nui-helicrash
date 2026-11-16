@@ -64,14 +64,7 @@ async function startLocation() {
   if (!selectedLocation.value) return;
   starting.value = true;
   try {
-    const response = await fetchNui("StartLocation", { Id: selectedLocation.value.Id });
-    if (!response?.Success) {
-      notify({
-        type: "vermelho",
-        title: "Atenção",
-        text: response?.Message || "Não foi possível iniciar o evento.",
-      });
-    }
+    await fetchNui("StartLocation", { Id: selectedLocation.value.Id });
   } finally {
     starting.value = false;
   }
@@ -82,14 +75,7 @@ async function confirmFinish() {
   finishing.value = true;
   try {
     const response = await fetchNui("FinishLocation", { Id: selectedLocation.value.Id });
-    if (!response?.Success) {
-      notify({
-        type: "vermelho",
-        title: "Atenção",
-        text: response?.Message || "Não foi possível finalizar o evento.",
-      });
-      return;
-    }
+    if (!response) return;
     showFinish.value = false;
     notify({ type: "verde", title: "Tudo certo", text: "Evento finalizado." });
   } finally {
